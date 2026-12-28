@@ -28,14 +28,23 @@ object OvpnParser {
         if (trimmedB64.length < 40) {
             return defaultDetails(fallbackIp)
         }
-        // Only decode the first ~3.2 KB of base64 (~2.4 KB text) for header directives
-        val prefixLen = (trimmedB64.length.coerceAtMost(3200) / 4) * 4
         val header = try {
-            val bytes = Base64.decode(trimmedB64.substring(0, prefixLen), Base64.DEFAULT)
-            String(bytes, Charsets.UTF_8)
+            val compact = if (trimmedB64.indexOf('\n') >= 0 || trimmedB64.indexOf('\r') >= 0) {
+                trimmedB64.filter { it > ' ' }
+            } else {
+                trimmedB64
+            }
+            val prefixLen = (compact.length.coerceAtMost(3200) / 4) * 4
+            if (prefixLen >= 4) {
+                val bytes = Base64.decode(compact.substring(0, prefixLen), Base64.DEFAULT)
+                String(bytes, Charsets.UTF_8)
+            } else {
+                decodeBase64(trimmedB64)
+            }
         } catch (_: IllegalArgumentException) {
-            return defaultDetails(fallbackIp)
+            decodeBase64(trimmedB64)
         }
+        if (header.isBlank()) return defaultDetails(fallbackIp)
         return scanDirectives(header, fallbackIp, includeRaw = false)
     }
 

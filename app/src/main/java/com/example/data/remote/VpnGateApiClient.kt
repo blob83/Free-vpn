@@ -1,17 +1,21 @@
 package com.example.data.remote
 
 import android.content.Context
+import android.util.Log
 import com.example.data.model.VpnRelay
 import com.example.data.util.OvpnParser
 import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
+import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Cache
+import okhttp3.CacheControl
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 
 class VpnGateApiClient(
@@ -19,21 +23,46 @@ class VpnGateApiClient(
 ) {
 
     suspend fun fetchRelays(): Result<List<VpnRelay>> = withContext(Dispatchers.IO) {
-        runCatching {
-            val request = Request.Builder()
-                .url(ENDPOINT)
-                .header("Accept", "text/plain")
-                .header("Accept-Encoding", "gzip")
-                .header("User-Agent", "GlassGate/1.1 (Android)")
-                .build()
+        var lastError: Throwable? = null
 
-            httpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IOException("VPNGate responded with HTTP ${response.code}")
+        for (endpoint in ENDPOINTS) {
+            try {
+                val relays = fetchFromUrl(endpoint)
+                if (relays.isNotEmpty()) {
+                    Log.i(TAG, "Fetched ${relays.size} relays from $endpoint")
+                    return@withContext Result.success(relays)
                 }
-                val body = response.body ?: throw IOException("Empty response body from VPNGate")
-                parseCsvStream(body.charStream().buffered(BUFFER_SIZE))
+                lastError = IOException("VPNGate returned 0 valid relays")
+            } catch (err: Throwable) {
+                Log.w(TAG, "Failed fetching from $endpoint: ${err.message}", err)
+                lastError = err
             }
+        }
+
+        Result.failure(lastError ?: IOException("Unable to reach VPNGate API"))
+    }
+
+    private fun fetchFromUrl(url: String): List<VpnRelay> {
+        // Do NOT set Accept-Encoding manually — OkHttp adds gzip automatically
+        // and transparently decompresses the response body when it owns that header.
+        val request = Request.Builder()
+            .url(url)
+            .cacheControl(CacheControl.Builder().maxAge(2, TimeUnit.MINUTES).build())
+            .header("Accept", "text/plain, text/csv, */*")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) GlassGate/1.2")
+            .build()
+
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IOException("VPNGate HTTP ${response.code}: ${response.message}")
+            }
+            val body = response.body ?: throw IOException("Empty response body from VPNGate")
+            val reader = BufferedReader(InputStreamReader(body.byteStream(), Charsets.UTF_8), BUFFER_SIZE)
+            val relays = parseCsvStream(reader)
+            if (relays.isEmpty()) {
+                throw IOException("Parsed 0 relays from VPNGate response")
+            }
+            return relays
         }
     }
 
@@ -42,10 +71,15 @@ class VpnGateApiClient(
         val seenIps = HashSet<String>(128)
         val now = System.currentTimeMillis()
         var line: String?
+        var isFirstLine = true
 
         while (reader.readLine().also { line = it } != null) {
-            val raw = line ?: continue
-            if (raw.isEmpty() || raw[0] == '*' || raw[0] == '#') continue
+            var raw = line ?: continue
+            if (isFirstLine) {
+                isFirstLine = false
+                if (raw.startsWith('\uFEFF')) raw = raw.substring(1)
+            }
+            if (raw.isBlank() || raw[0] == '*' || raw[0] == '#') continue
 
             val cols = raw.split(',', limit = 15)
             if (cols.size < 15) continue
@@ -86,7 +120,12 @@ class VpnGateApiClient(
     }
 
     companion object {
+        private const val TAG = "GlassGateAPI"
         const val ENDPOINT = "https://www.vpngate.net/api/iphone/"
+        private val ENDPOINTS = listOf(
+            ENDPOINT,
+            "https://www.vpngate.net/api/iphone",
+        )
         private const val BUFFER_SIZE = 32 * 1024
         private const val HTTP_CACHE_BYTES = 4L * 1024L * 1024L
 
@@ -95,8 +134,11 @@ class VpnGateApiClient(
             val client = OkHttpClient.Builder()
                 .cache(Cache(cacheDir, HTTP_CACHE_BYTES))
                 .connectionPool(ConnectionPool(8, 2, TimeUnit.MINUTES))
-                .connectTimeout(12, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
+                .protocols(listOf(Protocol.HTTP_1_1))
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(25, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(true)
                 .build()
             return VpnGateApiClient(client)
