@@ -1,0 +1,6 @@
+{
+  "name": "GlassGate",
+  "description": "Ultra-lightweight pure Kotlin VPNGate relay browser, live latency prober, and OpenVPN profile launcher with Apple-inspired liquid glass UI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

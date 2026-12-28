@@ -1,0 +1,42 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Obsidian Night Glass palette (Dark)
+val ObsidianBase = Color(0xFF060B18)
+val ObsidianSurface = Color(0xFF0F1A2E)
+val ObsidianCardTop = Color(0x36FFFFFF)
+val ObsidianCardBottom = Color(0x14FFFFFF)
+val ObsidianCardElevatedTop = Color(0x45FFFFFF)
+val ObsidianCardElevatedBottom = Color(0x1CFFFFFF)
+val ObsidianBorderBright = Color(0x66FFFFFF)
+val ObsidianBorderSoft = Color(0x14FFFFFF)
+val ObsidianTextPrimary = Color(0xFFF5F8FF)
+val ObsidianTextSecondary = Color(0xFFA7B8D4)
+val ObsidianNavBg = Color(0xCC0D182D)
+val ObsidianPillActive = Color(0x3338BDF8)
+
+// Daylight Frost Glass palette (Light)
+val FrostBase = Color(0xFFEEF4FB)
+val FrostSurface = Color(0xFFFFFFFF)
+val FrostCardTop = Color(0xC2FFFFFF)
+val FrostCardBottom = Color(0x88FFFFFF)
+val FrostCardElevatedTop = Color(0xEBFFFFFF)
+val FrostCardElevatedBottom = Color(0xB8FFFFFF)
+val FrostBorderBright = Color(0xF5FFFFFF)
+val FrostBorderSoft = Color(0x3894A3B8)
+val FrostTextPrimary = Color(0xFF0B1628)
+val FrostTextSecondary = Color(0xFF475C78)
+val FrostNavBg = Color(0xCCEAF2FC)
+val FrostPillActive = Color(0x260284C7)
+
+// Shared signature accents
+val GlacialCyan = Color(0xFF38BDF8)
+val DeepAzure = Color(0xFF0284C7)
+val IndigoMist = Color(0xFF818CF8)
+val VerifiedMint = Color(0xFF34D399)
+val VerifiedMintDark = Color(0xFF059669)
+val AmberPulse = Color(0xFFFBBF24)
+val AmberPulseDark = Color(0xFFD97706)
+val CoralOffline = Color(0xFFFB7185)
+val CoralOfflineDark = Color(0xFFE11D48)
