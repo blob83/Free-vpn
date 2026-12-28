@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -30,11 +31,14 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -42,6 +46,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -481,6 +489,69 @@ fun HomeScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+
+            if (uiState.tunnelLogs.isNotEmpty()) {
+                var logsExpanded by rememberSaveable { mutableStateOf(false) }
+                val autoShow = uiState.tunnelState is TunnelUiState.Error
+                LiquidGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                        .testTag("home_tunnel_logs_card"),
+                    shape = RoundedCornerShape(18.dp),
+                    onClick = { logsExpanded = !logsExpanded },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Terminal,
+                                contentDescription = null,
+                                tint = if (autoShow) tokens.negative else tokens.accent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "OpenVPN 3 Log (${uiState.tunnelLogs.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = tokens.textPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                imageVector = if (logsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = if (logsExpanded) "Collapse logs" else "Expand logs",
+                                tint = tokens.textSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        AnimatedVisibility(visible = logsExpanded) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(tokens.baseColor.copy(alpha = if (tokens.isDark) 0.45f else 0.65f))
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                uiState.tunnelLogs.takeLast(12).forEach { line ->
+                                    Text(
+                                        text = line,
+                                        style = MonoMetricStyle.copy(fontSize = 11.sp),
+                                        color = if (line.startsWith("ERROR:")) tokens.negative else tokens.textSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             Text(
                 text = "Cipher ${selected?.cipher ?: "AES-128-CBC"} • Auth ${selected?.auth ?: "SHA1"} • Embedded OpenVPN 3",

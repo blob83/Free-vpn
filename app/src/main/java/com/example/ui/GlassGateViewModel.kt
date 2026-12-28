@@ -42,6 +42,7 @@ data class MainUiState(
     val errorMessage: String? = null,
     val probeState: ProbeUiState = ProbeUiState.Idle,
     val tunnelState: TunnelUiState = TunnelUiState.Disconnected,
+    val tunnelLogs: List<String> = emptyList(),
     val installedOpenVpnPackage: String? = null,
 )
 
@@ -81,6 +82,7 @@ class GlassGateViewModel(application: Application) : AndroidViewModel(applicatio
         val inspectedIp: String?,
         val openVpnPkg: String?,
         val tunnel: TunnelUiState,
+        val tunnelLogs: List<String>,
     )
 
     private val filterFlow = combine(
@@ -94,12 +96,13 @@ class GlassGateViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val statusFlow = combine(
         combine(_isRefreshing, _isBatchProbing, _errorMessage, _probeState, _inspectedIp) { refreshing, batchProbing, error, probe, inspectedIp ->
-            StatusTuple(refreshing, batchProbing, error, probe, inspectedIp, null, TunnelUiState.Disconnected)
+            StatusTuple(refreshing, batchProbing, error, probe, inspectedIp, null, TunnelUiState.Disconnected, emptyList())
         },
         _openVpnPackage,
         vpnController.tunnelState,
-    ) { tuple, openVpnPkg, tunnel ->
-        tuple.copy(openVpnPkg = openVpnPkg, tunnel = tunnel)
+        vpnController.tunnelLogs,
+    ) { tuple, openVpnPkg, tunnel, logs ->
+        tuple.copy(openVpnPkg = openVpnPkg, tunnel = tunnel, tunnelLogs = logs)
     }
 
     val uiState: StateFlow<MainUiState> = combine(
@@ -171,6 +174,7 @@ class GlassGateViewModel(application: Application) : AndroidViewModel(applicatio
             errorMessage = status.error,
             probeState = status.probe,
             tunnelState = status.tunnel,
+            tunnelLogs = status.tunnelLogs,
             installedOpenVpnPackage = status.openVpnPkg,
         )
     }.stateIn(

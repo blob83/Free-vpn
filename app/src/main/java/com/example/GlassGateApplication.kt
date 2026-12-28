@@ -9,29 +9,33 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.example.data.vpn.GlassGateVpnProtocol
+import com.tim.basevpn.vpn.api.VpnLibraryConfig
 import com.tim.basevpn.vpn.api.VpnLogger
 import com.tim.basevpn.vpn.api.VpnNotificationFactory
 import com.tim.basevpn.vpn.api.VpnNotificationManager
 import com.tim.basevpn.vpn.api.VpnNotificationState
 import com.tim.basevpn.vpn.api.VpnStopCommand
-import com.tim.openvpn.init.initializeOpenVpnLibrary
+import com.tim.basevpn.vpn.api.initializeVpnLibrary
 
 class GlassGateApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        initializeOpenVpnLibrary(
-            {},
-            VpnLogger.androidLogcat("GlassGateVPN"),
-            object : VpnNotificationFactory {
-                override fun create(
-                    service: Service,
-                    stopCommand: VpnStopCommand,
-                ): VpnNotificationManager = GlassGateNotificationManager(service)
-            },
+        initializeVpnLibrary(
+            VpnLibraryConfig.fromDescriptor(
+                descriptor = GlassGateVpnProtocol.descriptor,
+                onMainProcess = {},
+                vpnLogger = VpnLogger.androidLogcat("GlassGateVPN"),
+                notificationFactory = object : VpnNotificationFactory {
+                    override fun create(
+                        service: Service,
+                        stopCommand: VpnStopCommand,
+                    ): VpnNotificationManager = GlassGateNotificationManager(service)
+                },
+            ),
         )
     }
 }
@@ -63,7 +67,11 @@ private class GlassGateNotificationManager(
         } else {
             0
         }
-        ServiceCompat.startForeground(service, NOTIFICATION_ID, notification, fgType)
+        try {
+            ServiceCompat.startForeground(service, NOTIFICATION_ID, notification, fgType)
+        } catch (_: SecurityException) {
+            service.startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     override fun updateNotification(notification: Notification) {

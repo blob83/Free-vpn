@@ -107,6 +107,7 @@ private fun GlassGateApp(viewModel: GlassGateViewModel) {
             pendingConnectRelay = relay
             vpnConsentLauncher.launch(consentIntent)
         } else {
+            pendingConnectRelay = null
             viewModel.connectRelay(relay)
         }
     }
